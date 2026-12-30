@@ -144,3 +144,13 @@ A V2 usa versionCode 2. Se existir um build publicado com código maior ou igual
 O projeto EAS e identificador Android existentes foram preservados. O build para distribuição e a publicação
 não são automáticos; revise os requisitos da Play Console, direitos dos sons e política de privacidade.
 No navegador, políticas de reprodução automática podem limitar disparos com temporizador.
+
+## Gerar o app pelo GitHub (sem EAS)
+
+O workflow *Gerar app Android* roda a cada envio para uma branch `develop/v*`:
+
+- sem os segredos da chave, gera `apk-de-teste`;
+- com os segredos `KEYSTORE_BASE64` e `KEYSTORE_PASSWORD`, gera `aab-play-store`, assinado para a Play Console.
+
+O versionCode do AAB é o de `app.json` somado ao número da execução, então aumenta sozinho a cada execução.
+A chave precisa ter o alias `upload` e nunca deve ir para o repositório.
