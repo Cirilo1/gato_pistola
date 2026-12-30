@@ -1,7 +1,7 @@
-# Gato Pistola — V2.0 😾
+# Gato Pistola — V3.0 😾
 
 Soundboard de meme, para usar entre amigos. React Native + TypeScript + Expo SDK 58.
-- Toque em um dos quatro cartões para tocar; use o botão vermelho para interromper.
+- Toque no gato ou em um dos quatro cartões para tocar; use o botão vermelho para interromper.
 - Cada reprodução começa do início. O áudio toca localmente, sem internet quando o aplicativo está instalado.
 - Animação e vibração no toque (quando suportada pelo aparelho).
 - Não utiliza microfone, servidor, cadastro ou anúncios.
@@ -66,6 +66,7 @@ Não é preciso editar código.
 ```text
 GatoPistola/
   App.tsx                         # Interface e lógica
+  src/                            # Desenho do gato, visual e compartilhamento
   index.ts                        # Entrada do app
   app.json                        # Configuração do Expo
   package.json                    # Dependências e comandos
@@ -90,6 +91,18 @@ npx expo export --platform android
 Expo Go é para desenvolvimento. Um APK independente pode ser criado posteriormente
 com EAS Build. Este ZIP contém o código-fonte, não um APK.
 Documentação: https://docs.expo.dev/get-started/start-developing/
+
+## V3.0.0 — visual de meme
+
+- Gato original desenhado em SVG, com uma expressão para cada som. Toque nele para tocar e subir o "Nível de pistola".
+- Legenda de meme por som e visual novo (fontes Anton e Rubik, licença OFL).
+- "Mandar no zap" abre o menu de compartilhar do aparelho com o MP3 do som escolhido (não funciona no navegador).
+- O coração do topo filtra os favoritos; o coração ao lado do nível favorita o som atual. Favoritos da V2 são mantidos.
+- Volume, repetição e temporizador ficam em botões no fim da tela: cada toque avança para o próximo valor.
+- As expressões `risada` e `babao` estão prontas em `src/gatoArte.ts`, sem áudio. Para usar, adicione o MP3 e uma linha em `CLIPS`, no `App.tsx`.
+- Usa versionCode 3. O ícone ainda é o da V2.
+
+Para testar: `git switch develop/v3.0`, `npm.cmd ci` e `npx.cmd expo start --lan`.
 
 ## V2.0.0 — mesa de sons
 

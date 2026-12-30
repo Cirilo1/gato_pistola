@@ -1,17 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, AppState, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, AppState, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useFonts } from 'expo-font';
+import { Anton_400Regular } from '@expo-google-fonts/anton/400Regular';
+import { Rubik_600SemiBold } from '@expo-google-fonts/rubik/600SemiBold';
+import { Rubik_800ExtraBold } from '@expo-google-fonts/rubik/800ExtraBold';
+import type { Humor } from './src/gatoArte';
+import { compartilharSom } from './src/compartilhar';
+import { COR, Coracao, FONTE, Fundo, Gato, TextoMeme } from './src/visual';
 
+// Para adicionar um som: coloque o MP3 em assets/sounds e inclua uma linha aqui.
+// Expressões prontas e ainda sem áudio: 'risada' e 'babao'.
 const CLIPS = [
-  { id: 'briga', name: 'Briga de gato', emoji: '😾', color: '#FF675B', source: require('./assets/sounds/briga-gato.mp3') },
-  { id: 'revoltado', name: 'Revoltado', emoji: '😼', color: '#FFD649', source: require('./assets/sounds/revoltado.mp3') },
-  { id: 'surtado', name: 'Surtado', emoji: '🙀', color: '#9DD9FA', source: require('./assets/sounds/surtado.mp3') },
-  { id: 'chorao', name: 'Chorão', emoji: '😿', color: '#D6B1FF', source: require('./assets/sounds/chorao.mp3') },
-] as const;
+  { id: 'briga', name: 'Briga de gato', humor: 'briga', legenda: 'QUEM MEXEU NO MEU ATUM?', source: require('./assets/sounds/briga-gato.mp3') },
+  { id: 'revoltado', name: 'Revoltado', humor: 'revoltado', legenda: 'EU? DE BOA. (MENTIRA)', source: require('./assets/sounds/revoltado.mp3') },
+  { id: 'surtado', name: 'Surtado', humor: 'surtado', legenda: '3 DA MANHÃ: HORA DE CORRER', source: require('./assets/sounds/surtado.mp3') },
+  { id: 'chorao', name: 'Chorão', humor: 'chorao', legenda: 'O POTE TÁ PELA METADE', source: require('./assets/sounds/chorao.mp3') },
+] as const satisfies readonly { id: string; name: string; humor: Humor; legenda: string; source: number }[];
+const TEMPOS = [0, 3, 5, 10];
 type ClipId = typeof CLIPS[number]['id'];
 const FAVORITES_KEY = 'gato-pistola:favorites:v2';
 const initialVolume = 0.7;
@@ -23,11 +33,8 @@ function useClip(source: number) {
 }
 
 function Soundboard() {
-  const briga = useClip(CLIPS[0].source);
-  const revoltado = useClip(CLIPS[1].source);
-  const surtado = useClip(CLIPS[2].source);
-  const chorao = useClip(CLIPS[3].source);
-  const tracks = [briga, revoltado, surtado, chorao];
+  // CLIPS é constante, então a ordem dos hooks nunca muda entre renderizações.
+  const tracks = CLIPS.map(clip => useClip(clip.source));
   const players = useRef(tracks.map(t => t.player));
   players.current = tracks.map(t => t.player);
   const [selected, setSelected] = useState<number | null>(null);
@@ -41,6 +48,9 @@ function Soundboard() {
   const [pending, setPending] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [info, setInfo] = useState(false);
+  const [focus, setFocus] = useState(0);
+  const [nivel, setNivel] = useState(10);
+  const sharing = useRef(false);
   const generation = useRef(0);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const active = useRef(true);
@@ -108,7 +118,7 @@ function Soundboard() {
 
   function trigger(index: number, force = false) {
     const wasPlaying = (selected === index && tracks[index].status.playing) || pending === index;
-    cancelPlayback(); setError('');
+    cancelPlayback(); setError(''); setFocus(index);
     if (wasPlaying && !force) return;
     if (!tracks[index].status.isLoaded) { setError('Áudio carregando. Tente novamente.'); return; }
     const token = generation.current;
@@ -133,80 +143,115 @@ function Soundboard() {
     if (pool.length) trigger(pool[Math.floor(Math.random() * pool.length)], true);
   }
   const visible = CLIPS.map((clip, index) => ({ clip, index })).filter(({clip}) => !onlyFavorites || favorites.includes(clip.id));
-  const current = pending ?? (playing ? selected : null);
+  const { width, height } = useWindowDimensions();
+  const inner = Math.min(width, 480) - 32;
+  const clip = CLIPS[focus];
+  const fav = favorites.includes(clip.id);
+  const nivelNome = nivel >= 100 ? 'PISTOLA TOTAL' : nivel >= 70 ? 'Vai dar ruim' : nivel >= 40 ? 'Bufando' : 'De boa';
+
+  function apertarGato() {
+    setNivel(n => (n >= 100 ? 10 : n + 10));
+    trigger(focus, true);
+  }
+  function parar() { cancelPlayback(); setNivel(10); }
+  async function mandar() {
+    if (sharing.current) return;
+    sharing.current = true; setError('');
+    try { await compartilharSom(clip.source, clip.id); }
+    catch { setError(Platform.OS === 'web' ? 'O envio funciona só no aplicativo do celular.' : 'Não foi possível compartilhar este som.'); }
+    finally { sharing.current = false; }
+  }
   return (
-    <SafeAreaView style={s.safe}>
+    <View style={s.safe}>
+      <Fundo />
+      <SafeAreaView style={s.fill}>
       <StatusBar style="light" />
       <ScrollView contentContainerStyle={s.content}>
         <View style={s.header}>
-          <View><Text style={s.brand}>GATO<Text style={s.yellow}> PISTOLA</Text></Text><Text style={s.sub}>Aperte e solte a confusão.</Text></View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Sobre o aplicativo" onPress={() => setInfo(true)} style={s.info}><Text style={s.infoText}>ⓘ</Text></Pressable>
+          <View style={s.logo}><TextoMeme texto="GATO PISTOLA" tamanho={Math.min(38, (inner - 118) / 5.35)} largura={inner - 110} cor={COR.amarelo} alinhar="start" /></View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Mostrar só os favoritos" accessibilityState={{selected: onlyFavorites}} onPress={() => setOnlyFavorites(v => !v)} style={[s.round, onlyFavorites && s.on]}><Coracao cheio={onlyFavorites} cor={COR.tinta} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Sobre o aplicativo" onPress={() => setInfo(true)} style={s.round}><Text style={s.infoText}>i</Text></Pressable>
         </View>
-        <View style={s.hero}>
-          <Animated.Text style={[s.heroCat, {transform: [{scale}]}]}>{current !== null ? CLIPS[current].emoji : '😾'}</Animated.Text>
-          <View style={s.heroText}>
-            <Text style={s.live} accessibilityLiveRegion="polite">{pending !== null ? 'DISPARO EM ' + countdown + 's' : playing ? '●  TOCANDO' : '●  PRONTO PRA ZOEIRA'}</Text>
-            <Text style={s.heroTitle}>{current !== null ? CLIPS[current].name : 'Solte os gatos!'}</Text>
+
+        <View accessibilityLiveRegion="polite"><TextoMeme texto={pending !== null ? 'SURTO EM ' + countdown + 's' : clip.legenda} tamanho={inner < 340 ? 23 : 26} largura={inner} /></View>
+        <Pressable accessibilityRole="button" accessibilityLabel={'Apertar o gato: ' + clip.name} onPress={apertarGato} style={({pressed}) => [s.cat, pressed && s.catPressed]}>
+          <Animated.View style={{transform: [{scale}]}}><Gato humor={clip.humor} largura={Math.max(170, Math.min(280, inner * 0.8, height * 0.26))} /></Animated.View>
+        </Pressable>
+
+        <View style={s.levelRow}>
+          <Pressable accessibilityRole="button" accessibilityLabel={fav ? 'Remover ' + clip.name + ' dos favoritos' : 'Favoritar ' + clip.name} accessibilityState={{disabled: !hydrated, selected: fav}} disabled={!hydrated} onPress={() => setFavorites(prev => prev.includes(clip.id) ? prev.filter(id => id !== clip.id) : [...prev, clip.id])} style={s.square}><Coracao cheio={fav} cor="#E3123C" /></Pressable>
+          <View style={s.level}>
+            <View style={s.levelText}><Text style={s.label}>Nível de pistola</Text><Text style={s.label}>{nivelNome}</Text></View>
+            <View style={s.meter}><View style={[s.meterFill, {width: `${nivel}%`}]} /></View>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Parar ou cancelar som" onPress={cancelPlayback} style={s.stop}><Text style={s.stopText}>■</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Parar ou cancelar som" onPress={parar} style={[s.square, s.stop]}><View style={s.stopIcon} /></Pressable>
         </View>
-        <View style={s.filters}>
-          <Pressable accessibilityRole="button" accessibilityState={{selected: !onlyFavorites}} onPress={() => setOnlyFavorites(false)} style={[s.chip, !onlyFavorites && s.chipOn]}><Text style={[s.chipText, !onlyFavorites && s.chipTextOn]}>Todos</Text></Pressable>
-          <Pressable accessibilityRole="button" accessibilityState={{selected: onlyFavorites}} onPress={() => setOnlyFavorites(true)} style={[s.chip, onlyFavorites && s.chipOn]}><Text style={[s.chipText, onlyFavorites && s.chipTextOn]}>★ Favoritos</Text></Pressable>
-        </View>
+
         <View style={s.grid}>
-          {visible.map(({clip, index}) => {
+          {visible.map(({clip: item, index}) => {
             const on = (playing && selected === index) || pending === index;
-            const fav = favorites.includes(clip.id);
-            return <View key={clip.id} style={[s.card, on && {borderColor: clip.color}]}>
-              <Pressable accessibilityRole="button" accessibilityLabel={fav ? 'Remover ' + clip.name + ' dos favoritos' : 'Favoritar ' + clip.name} accessibilityState={{disabled: !hydrated}} disabled={!hydrated} onPress={() => setFavorites(prev => prev.includes(clip.id) ? prev.filter(id => id !== clip.id) : [...prev, clip.id])} style={s.star}><Text style={[s.starText, fav && s.yellow]}>{fav ? '★' : '☆'}</Text></Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel={(on ? 'Parar ' : 'Tocar ') + clip.name} disabled={!tracks[index].status.isLoaded} onPress={() => trigger(index)} style={({pressed}) => [s.clip, pressed && {opacity: 0.65}]}>
-                <Text style={s.emoji}>{clip.emoji}</Text><Text style={s.clipName}>{clip.name}</Text>
-                <View style={[s.playPill, {backgroundColor: clip.color}]}><Text style={s.playText}>{on ? '■  PARAR' : tracks[index].status.isLoaded ? '▶  TOCAR' : 'CARREGANDO'}</Text></View>
-              </Pressable>
-            </View>;
+            return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={(on ? 'Parar ' : 'Tocar ') + item.name} accessibilityState={{selected: focus === index}} disabled={!tracks[index].status.isLoaded} onPress={() => trigger(index)} style={({pressed}) => [s.card, focus === index && s.on, pressed && s.pressed]}>
+              <Gato humor={item.humor} largura={78} />
+              <Text style={[s.cardText, focus === index && s.textOn]}>{!tracks[index].status.isLoaded ? 'Carregando' : on ? 'Parar' : item.name}</Text>
+            </Pressable>;
           })}
         </View>
-        {visible.length === 0 && <Text style={s.empty}>Toque na estrela de um som para adicioná-lo aqui.</Text>}
-        <Pressable accessibilityRole="button" disabled={!visible.length} onPress={random} style={[s.random, !visible.length && {opacity: 0.4}]}><Text style={s.randomText}>🎲  MIAU ALEATÓRIO</Text></Pressable>
-        <View style={s.settings}>
-          <Text style={s.section}>CONTROLES</Text>
-          <View style={s.settingRow}>
-            <View><Text style={s.label}>Volume</Text><Text style={s.muted}>{Math.round(volume * 100)}%</Text></View>
-            <View style={s.controls}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Diminuir volume" onPress={() => setVolume(v => Math.max(0, Math.round((v - 0.1) * 10) / 10))} style={s.square}><Text style={s.controlText}>−</Text></Pressable>
-              <View style={s.meter}><View style={[s.meterFill, {width: (volume * 100) + '%'}]} /></View>
-              <Pressable accessibilityRole="button" accessibilityLabel="Aumentar volume" onPress={() => setVolume(v => Math.min(1, Math.round((v + 0.1) * 10) / 10))} style={s.square}><Text style={s.controlText}>+</Text></Pressable>
-            </View>
-          </View>
-          <View style={s.settingRow}>
-            <View><Text style={s.label}>Repetição</Text><Text style={s.muted}>Toque em loop</Text></View>
-            <Pressable accessibilityRole="switch" accessibilityState={{checked: loop}} onPress={() => setLoop(v => !v)} style={[s.switch, loop && s.chipOn]}><Text style={[s.chipText, loop && s.chipTextOn]}>{loop ? 'LIGADO' : 'DESLIGADO'}</Text></Pressable>
-          </View>
-          <Text style={s.label}>Temporizador</Text>
-          <View style={s.controls}>{[0, 3, 5, 10].map(n => <Pressable key={n} accessibilityRole="button" accessibilityState={{selected: delay === n}} onPress={() => { if (pending !== null) cancelPlayback(); setDelay(n); }} style={[s.timer, delay === n && s.chipOn]}><Text style={[s.chipText, delay === n && s.chipTextOn]}>{n ? n + 's' : 'Agora'}</Text></Pressable>)}</View>
+        {visible.length === 0 && <Text style={s.empty}>Escolha um som e toque no coração ao lado do nível de pistola para guardá-lo aqui.</Text>}
+
+        <View style={s.row}>
+          <Pressable accessibilityRole="button" disabled={!visible.length} onPress={random} style={({pressed}) => [s.big, {backgroundColor: COR.amarelo}, !visible.length && s.disabled, pressed && s.pressed]}><Text style={s.bigText}>MIAU ALEATÓRIO</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityHint="Abre o menu de compartilhar com o áudio escolhido" onPress={mandar} style={({pressed}) => [s.big, {backgroundColor: COR.verde}, pressed && s.pressed]}><Text style={s.bigText}>MANDAR NO ZAP</Text></Pressable>
         </View>
         {!!error && <Text style={s.error} accessibilityLiveRegion="polite">{error}</Text>}
-        <Text style={s.footer}>Gato Pistola • V2.0 · Feito para a resenha</Text>
+        <View style={s.row}>
+          <Pressable accessibilityRole="button" accessibilityHint="Aumenta 10 por cento; depois de 100 volta a zero" onPress={() => setVolume(v => v >= 1 ? 0 : Math.round((v + 0.1) * 10) / 10)} style={s.dock}><Text style={s.dockText}>Volume {Math.round(volume * 100)}%</Text></Pressable>
+          <Pressable accessibilityRole="switch" accessibilityState={{checked: loop}} onPress={() => setLoop(v => !v)} style={[s.dock, loop && s.on]}><Text style={[s.dockText, loop && s.textOn]}>Repetir: {loop ? 'sim' : 'não'}</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={'Temporizador: ' + (delay ? delay + ' segundos' : 'agora')} onPress={() => { if (pending !== null) cancelPlayback(); setDelay(d => TEMPOS[(TEMPOS.indexOf(d) + 1) % TEMPOS.length]); }} style={[s.dock, delay > 0 && s.on]}><Text style={[s.dockText, delay > 0 && s.textOn]}>Tocar: {delay ? delay + 's' : 'agora'}</Text></Pressable>
+        </View>
       </ScrollView>
+      </SafeAreaView>
       <Modal transparent visible={info} animationType="fade" onRequestClose={() => setInfo(false)}>
         <View style={s.modalBackdrop}><View style={s.modal}>
-          <Text style={s.heroTitle}>Sobre o Gato Pistola</Text>
-          <Text style={s.sub}>Versão 2.0.0. Sons locais, sem cadastro ou acesso ao microfone. Os favoritos ficam salvos neste dispositivo. Use com respeito aos outros e aos animais.</Text>
-          <Pressable accessibilityRole="button" onPress={() => setInfo(false)} style={s.random}><Text style={s.randomText}>FECHAR</Text></Pressable>
+          <Text style={s.modalTitle}>Sobre o Gato Pistola</Text>
+          <Text style={s.modalText}>Versão 3.0.0. Sons locais, sem cadastro ou acesso ao microfone. Os favoritos ficam salvos neste dispositivo. Ao mandar um som, você escolhe o aplicativo e quem recebe. Use com respeito aos outros e aos animais.</Text>
+          <Pressable accessibilityRole="button" onPress={() => setInfo(false)} style={[s.big, s.modalButton]}><Text style={s.bigText}>FECHAR</Text></Pressable>
         </View></View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
-export default function App() { return <SafeAreaProvider><Soundboard /></SafeAreaProvider>; }
+export default function App() {
+  const [loaded, fontError] = useFonts({ Anton_400Regular, Rubik_600SemiBold, Rubik_800ExtraBold });
+  if (!loaded && !fontError) return <View style={s.safe} />;
+  return <SafeAreaProvider><Soundboard /></SafeAreaProvider>;
+}
 
+const borda = { borderWidth: 3, borderColor: COR.tinta } as const;
 const s = StyleSheet.create({
-  safe:{flex:1,backgroundColor:'#151311'},content:{width:'100%',maxWidth:620,alignSelf:'center',padding:18,paddingBottom:28,gap:16},
-  header:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:12},brand:{fontSize:29,fontWeight:'900',letterSpacing:-1.1,color:'#FFF6E4'},yellow:{color:'#FFD649'},sub:{color:'#B9AEA0',fontSize:14,lineHeight:21},info:{padding:12},infoText:{color:'#FFD649',fontSize:25},
-  hero:{flexDirection:'row',alignItems:'center',gap:12,borderRadius:23,padding:16,backgroundColor:'#29211B',borderWidth:1,borderColor:'#483A2A'},heroCat:{fontSize:53},heroText:{flex:1,gap:4},live:{color:'#FFD649',fontSize:11,fontWeight:'800',letterSpacing:0.6},heroTitle:{color:'#FFF6E4',fontSize:20,fontWeight:'900'},stop:{backgroundColor:'#D93132',width:48,height:48,borderRadius:14,alignItems:'center',justifyContent:'center'},stopText:{color:'#FFF6E4',fontSize:22},
-  filters:{flexDirection:'row',gap:8},chip:{borderRadius:22,paddingVertical:11,paddingHorizontal:17,backgroundColor:'#2C2723'},chipOn:{backgroundColor:'#FFD649'},chipText:{color:'#E6DCD0',fontWeight:'700',fontSize:13},chipTextOn:{color:'#211A10'},
-  grid:{flexDirection:'row',flexWrap:'wrap',gap:12},card:{flexBasis:'46%',flexGrow:1,minWidth:130,backgroundColor:'#221F1C',borderRadius:22,borderWidth:1,borderColor:'#39312A'},star:{alignSelf:'flex-end',paddingHorizontal:14,paddingVertical:7},starText:{color:'#AC9D8C',fontSize:27},clip:{alignItems:'center',paddingHorizontal:12,paddingBottom:14,gap:9},emoji:{fontSize:58},clipName:{color:'#FFF6E4',fontWeight:'800',fontSize:17,textAlign:'center'},playPill:{borderRadius:12,paddingVertical:10,alignSelf:'stretch',alignItems:'center'},playText:{color:'#211A10',fontSize:12,fontWeight:'900'},
-  random:{backgroundColor:'#FFD649',borderRadius:15,padding:16,alignItems:'center'},randomText:{color:'#211A10',fontWeight:'900',fontSize:15},empty:{color:'#B9AEA0',textAlign:'center',padding:20},
-  settings:{backgroundColor:'#221F1C',borderRadius:20,borderColor:'#39312A',borderWidth:1,padding:16,gap:14},section:{fontSize:12,color:'#FFD649',fontWeight:'900',letterSpacing:1.2},settingRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8,paddingBottom:12,borderBottomColor:'#39312A',borderBottomWidth:1},label:{color:'#FFF6E4',fontWeight:'800',fontSize:15},muted:{color:'#B9AEA0',fontSize:12,marginTop:4},controls:{flexDirection:'row',alignItems:'center',gap:7},square:{width:38,height:38,borderRadius:11,backgroundColor:'#38302A',alignItems:'center',justifyContent:'center'},controlText:{color:'#FFD649',fontSize:23,fontWeight:'900'},meter:{height:8,width:65,borderRadius:4,backgroundColor:'#51463D',overflow:'hidden'},meterFill:{backgroundColor:'#FFD649',height:8},switch:{backgroundColor:'#38302A',padding:12,borderRadius:12},timer:{flex:1,backgroundColor:'#38302A',paddingVertical:12,borderRadius:10,alignItems:'center'},footer:{textAlign:'center',color:'#A99C8D',fontSize:12},error:{color:'#FFA89A',textAlign:'center'},modalBackdrop:{flex:1,backgroundColor:'#000B',justifyContent:'center',alignItems:'center',padding:24},modal:{maxWidth:440,width:'100%',borderRadius:24,backgroundColor:'#29211B',padding:24,gap:18},
+  safe: { flex: 1, backgroundColor: COR.fundo }, fill: { flex: 1 },
+  content: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20, gap: 10 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8 }, logo: { flex: 1, transform: [{ rotate: '-2deg' }] },
+  round: { ...borda, width: 46, height: 46, borderRadius: 23, backgroundColor: COR.branco, alignItems: 'center', justifyContent: 'center' },
+  infoText: { fontFamily: FONTE.forte, fontSize: 22, color: COR.tinta },
+  cat: { alignSelf: 'center' }, catPressed: { transform: [{ scaleX: 1.08 }, { scaleY: 0.88 }] },
+  levelRow: { flexDirection: 'row', alignItems: 'center', gap: 10 }, level: { flex: 1, gap: 4 }, levelText: { flexDirection: 'row', justifyContent: 'space-between' },
+  label: { fontFamily: FONTE.forte, fontSize: 14, color: COR.branco },
+  meter: { ...borda, height: 24, borderRadius: 12, backgroundColor: COR.branco, overflow: 'hidden' }, meterFill: { height: '100%', backgroundColor: COR.vermelho },
+  square: { ...borda, width: 50, height: 50, borderRadius: 16, backgroundColor: COR.branco, alignItems: 'center', justifyContent: 'center' },
+  stop: { backgroundColor: COR.vermelho }, stopIcon: { width: 18, height: 18, borderRadius: 3, backgroundColor: COR.branco },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  card: { ...borda, flexBasis: '45%', flexGrow: 1, borderRadius: 20, backgroundColor: COR.cartao, alignItems: 'center', paddingVertical: 8, gap: 2 },
+  cardText: { fontFamily: FONTE.forte, fontSize: 15, color: COR.branco }, on: { backgroundColor: COR.amarelo }, textOn: { color: COR.tinta },
+  pressed: { transform: [{ translateY: 3 }] }, disabled: { opacity: 0.4 },
+  empty: { fontFamily: FONTE.media, fontSize: 15, lineHeight: 22, color: COR.branco, textAlign: 'center', padding: 16 },
+  row: { flexDirection: 'row', gap: 10 },
+  big: { ...borda, borderBottomWidth: 8, flex: 1, minHeight: 62, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  bigText: { fontFamily: FONTE.meme, fontSize: 20, lineHeight: 30, color: COR.tinta },
+  dock: { flex: 1, minHeight: 48, borderRadius: 16, backgroundColor: COR.dock, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  dockText: { fontFamily: FONTE.media, fontSize: 14, color: COR.branco, textAlign: 'center' },
+  error: { fontFamily: FONTE.media, fontSize: 14, color: COR.branco, textAlign: 'center' },
+  modalBackdrop: { flex: 1, backgroundColor: '#000B', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  modal: { ...borda, maxWidth: 440, width: '100%', borderRadius: 24, backgroundColor: COR.branco, padding: 24, gap: 16 },
+  modalTitle: { fontFamily: FONTE.forte, fontSize: 21, color: COR.tinta }, modalText: { fontFamily: FONTE.media, fontSize: 15, lineHeight: 23, color: COR.tinta },
+  modalButton: { flex: 0, backgroundColor: COR.amarelo },
 });
