@@ -1,7 +1,7 @@
-# Gato Pistola — V1.0 😾
+# Gato Pistola — V2.0 😾
 
 Soundboard de meme, para usar entre amigos. React Native + TypeScript + Expo SDK 58.
-- Toque no botão vermelho para tocar o áudio incluído; toque em PARAR para interromper.
+- Toque em um dos quatro cartões para tocar; use o botão vermelho para interromper.
 - Cada reprodução começa do início. O áudio toca localmente, sem internet quando o aplicativo está instalado.
 - Animação e vibração no toque (quando suportada pelo aparelho).
 - Não utiliza microfone, servidor, cadastro ou anúncios.
@@ -21,7 +21,7 @@ npm -v
 
 ## 2. Instalação e execução
 
-1. Extraia o ZIP em uma pasta, por exemplo C:\Projetos.
+1. Clone o repositório ou atualize sua cópia existente conforme as instruções V2 abaixo.
 2. Abra a pasta GatoPistola no VS Code (Arquivo > Abrir Pasta).
 3. Abra Terminal > Novo Terminal; selecione Command Prompt se o PowerShell bloquear scripts.
 4. Execute:
@@ -90,3 +90,44 @@ npx expo export --platform android
 Expo Go é para desenvolvimento. Um APK independente pode ser criado posteriormente
 com EAS Build. Este ZIP contém o código-fonte, não um APK.
 Documentação: https://docs.expo.dev/get-started/start-developing/
+
+## V2.0.0 — mesa de sons
+
+- Quatro efeitos locais: Briga de gato (original da V1), Revoltado, Surtado e Chorão.
+- Miau aleatório, favoritos persistidos no aparelho, temporizador (agora, 3, 5 ou 10 s), repetição e volume.
+- O botão quadrado vermelho para o som e cancela o temporizador. Um novo som interrompe o anterior.
+- Sem cadastro, servidor próprio, acesso ao microfone ou reprodução em segundo plano.
+- Os três novos efeitos foram gerados por IA; o arquivo original foi preservado. Verifique se você tem autorização para distribuir todos os áudios antes de publicar.
+
+### Atualizar uma cópia existente (Windows PowerShell)
+
+Com a pasta de trabalho limpa, para testar a branch da V2:
+
+```powershell
+git fetch origin
+git switch --track origin/develop/v2.0
+npm.cmd ci
+npx.cmd expo start --web
+```
+
+Se a branch local já existir, use `git switch develop/v2.0` e `git pull --ff-only`.
+Para iniciar no Expo Go de Android, use `npx.cmd expo start --lan` e escaneie o QR pelo Expo Go (mesma rede Wi-Fi; versão compatível com o SDK do projeto).
+
+### Validação e builds
+
+```powershell
+npm.cmd run typecheck
+npx.cmd expo export --platform android
+npx.cmd eas-cli@latest build --platform android --profile preview
+```
+
+O perfil preview produz APK para teste. O perfil production gera AAB para envio à Play Console:
+
+```powershell
+npx.cmd eas-cli@latest build --platform android --profile production
+```
+
+A V2 usa versionCode 2. Se existir um build publicado com código maior ou igual, aumente-o antes de enviar.
+O projeto EAS e identificador Android existentes foram preservados. O build para distribuição e a publicação
+não são automáticos; revise os requisitos da Play Console, direitos dos sons e política de privacidade.
+No navegador, políticas de reprodução automática podem limitar disparos com temporizador.

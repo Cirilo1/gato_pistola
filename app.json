@@ -2,13 +2,14 @@
   "expo": {
     "name": "Gato Pistola",
     "slug": "gato-pistola",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.gatopistola.app"
+      "bundleIdentifier": "com.gatopistola.app",
+      "buildNumber": "2"
     },
     "android": {
       "package": "com.gatopistola.app",
@@ -18,7 +19,8 @@
       },
       "permissions": [
         "android.permission.MODIFY_AUDIO_SETTINGS"
-      ]
+      ],
+      "versionCode": 2
     },
     "plugins": [
       [
